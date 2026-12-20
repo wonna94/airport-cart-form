@@ -496,7 +496,7 @@
         </div>
         <div class="sub-field">
           <label class="sub-label" for="flightTime">출발시간</label>
-          <input class="input time-input" type="text" id="flightTime" placeholder="예: 10:05" autocomplete="off">
+          <input class="input time-input" type="text" inputmode="numeric" id="flightTime" placeholder="예: 1005" autocomplete="off">
         </div>
       </div>
     </div>
@@ -654,6 +654,61 @@
     return n.length === 1 ? '0' + n : n.slice(0, 2);
   }
 
+  const JAMO_TO_ENG = {
+    'ㄱ': 'R', 'ㄲ': 'R', 'ㄳ': 'RT', 'ㄴ': 'S', 'ㄵ': 'SW', 'ㄶ': 'SG',
+    'ㄷ': 'E', 'ㄸ': 'E', 'ㄹ': 'F', 'ㄺ': 'FR', 'ㄻ': 'FA', 'ㄼ': 'FQ',
+    'ㄽ': 'FT', 'ㄾ': 'FX', 'ㄿ': 'FV', 'ㅀ': 'FG', 'ㅁ': 'A', 'ㅂ': 'Q',
+    'ㅃ': 'Q', 'ㅄ': 'QT', 'ㅅ': 'T', 'ㅆ': 'T', 'ㅇ': 'D', 'ㅈ': 'W',
+    'ㅉ': 'W', 'ㅊ': 'C', 'ㅋ': 'Z', 'ㅌ': 'X', 'ㅍ': 'V', 'ㅎ': 'G',
+    'ㅏ': 'K', 'ㅐ': 'O', 'ㅑ': 'I', 'ㅒ': 'O', 'ㅓ': 'J', 'ㅔ': 'P',
+    'ㅕ': 'U', 'ㅖ': 'P', 'ㅗ': 'H', 'ㅘ': 'HK', 'ㅙ': 'HO', 'ㅚ': 'HL',
+    'ㅛ': 'Y', 'ㅜ': 'N', 'ㅝ': 'NJ', 'ㅞ': 'NP', 'ㅟ': 'NL', 'ㅠ': 'B',
+    'ㅡ': 'M', 'ㅢ': 'ML', 'ㅣ': 'L'
+  };
+
+  const CHOSEONG = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+  const JUNGSEONG = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ','ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ'];
+  const JONGSEONG = ['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+
+  function hangulSyllableToEng(ch) {
+    const code = ch.charCodeAt(0) - 0xAC00;
+    if (code < 0 || code > 11171) return ch;
+    const cho = Math.floor(code / (21 * 28));
+    const jung = Math.floor((code % (21 * 28)) / 28);
+    const jong = code % 28;
+    return (JAMO_TO_ENG[CHOSEONG[cho]] || '') +
+           (JAMO_TO_ENG[JUNGSEONG[jung]] || '') +
+           (jong ? (JAMO_TO_ENG[JONGSEONG[jong]] || '') : '');
+  }
+
+  function convertImmediateJamo(text, allowSyllableDigit) {
+    let s = String(text || '').replace(/[a-z]/g, c => c.toUpperCase());
+    // 1) 단독 모음 즉시 변환
+    s = s.replace(/[ㅏ-ㅣ]/g, ch => JAMO_TO_ENG[ch] || ch);
+    // 2) 자음 2개 이상 연속 즉시 변환
+    s = s.replace(/[ㄱ-ㅎ]{2,}/g, seq => Array.from(seq).map(c => JAMO_TO_ENG[c] || c).join(''));
+    // 3) 자음 + 숫자 즉시 변환
+    s = s.replace(/([ㄱ-ㅎ])([0-9])/g, (_, c, d) => (JAMO_TO_ENG[c] || c) + d);
+    // 4) (편명 및 목적지) 영숫자/공백 앞의 완성형 한글 1글자 + 숫자 즉시 변환 (예: 나2 -> SK2)
+    if (allowSyllableDigit) {
+      s = s.replace(/(^|[\sA-Z0-9])([가-힣])([0-9]+)/g, (_, pre, syl, num) => pre + hangulSyllableToEng(syl) + num);
+    }
+    return s;
+  }
+
+  function convertJamoTokensToEng(text, allowSyllableDigit) {
+    let s = convertImmediateJamo(text, allowSyllableDigit);
+    s = s.replace(/[ㄱ-ㅎㅏ-ㅣ0-9A-Za-z]+/g, (token) => {
+      if (!/[ㄱ-ㅎㅏ-ㅣ]/.test(token)) return token.toUpperCase();
+      let out = '';
+      for (const ch of token) {
+        out += JAMO_TO_ENG[ch] || ch.toUpperCase();
+      }
+      return out;
+    });
+    return s;
+  }
+
   function normalizeFlightTime(raw) {
     const s = String(raw || '').trim();
     if (!s) return '';
@@ -803,26 +858,32 @@
   elFlightTime.addEventListener('change', applyNormalizedFlightTime);
 
   [
-    [elFlightRoute, KEYS.flightRoute],
-    [elPickup, KEYS.pickup],
-    [elDest, KEYS.dest]
-  ].forEach(([el, key]) => {
+    [elFlightRoute, KEYS.flightRoute, true],
+    [elPickup, KEYS.pickup, false],
+    [elDest, KEYS.dest, false]
+  ].forEach(([el, key, allowSyllableDigit]) => {
     el.addEventListener('input', (e) => {
-      if (e.isComposing) {
-        localStorage.setItem(key, el.value);
-        return;
-      }
-      const upper = el.value.replace(/[a-z]/g, c => c.toUpperCase());
-      if (upper !== el.value) {
+      const converted = convertImmediateJamo(el.value, allowSyllableDigit);
+      if (converted !== el.value) {
         const pos = el.selectionStart;
-        el.value = upper;
-        if (pos !== null) el.setSelectionRange(pos, pos);
+        const diff = converted.length - el.value.length;
+        el.value = converted;
+        if (pos !== null) el.setSelectionRange(Math.max(0, pos + diff), Math.max(0, pos + diff));
+      }
+      if (!e.isComposing && (e.data === ' ' || /\s$/.test(el.value))) {
+        const finalized = convertJamoTokensToEng(el.value, allowSyllableDigit);
+        if (finalized !== el.value) el.value = finalized;
       }
       localStorage.setItem(key, el.value);
     });
     el.addEventListener('compositionend', () => {
-      const upper = el.value.replace(/[a-z]/g, c => c.toUpperCase());
-      if (upper !== el.value) el.value = upper;
+      const converted = convertImmediateJamo(el.value, allowSyllableDigit);
+      if (converted !== el.value) el.value = converted;
+      localStorage.setItem(key, el.value);
+    });
+    el.addEventListener('blur', () => {
+      const converted = convertJamoTokensToEng(el.value, allowSyllableDigit);
+      if (converted !== el.value) el.value = converted;
       localStorage.setItem(key, el.value);
     });
   });
@@ -1137,6 +1198,15 @@
 
   document.getElementById('generateBtn').addEventListener('click', async () => {
     statusMsg.classList.remove('visible');
+    [
+      [elFlightRoute, KEYS.flightRoute, true],
+      [elPickup, KEYS.pickup, false],
+      [elDest, KEYS.dest, false]
+    ].forEach(([el, key, allowSyllableDigit]) => {
+      const converted = convertJamoTokensToEng(el.value, allowSyllableDigit);
+      if (converted !== el.value) el.value = converted;
+      localStorage.setItem(key, el.value);
+    });
     applyNormalizedFlightTime();
 
     const routeVal = elFlightRoute.value.trim();
