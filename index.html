@@ -240,6 +240,36 @@
     padding: 0 2px;
   }
 
+  .flight-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.9fr);
+    gap: 8px;
+  }
+
+  .sub-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .sub-label {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--quiet);
+    padding-left: 2px;
+  }
+
+  .time-input {
+    text-align: center;
+  }
+
+  .req-mark {
+    color: var(--red);
+    font-size: 13px;
+    font-weight: 700;
+  }
+
   .chips {
     display: flex;
     flex-wrap: wrap;
@@ -456,8 +486,19 @@
     </div>
 
     <div class="field-group">
-      <label class="label" for="flightInfo">항공정보</label>
-      <input class="input" type="text" id="flightInfo" placeholder="예: KE765  삿포로  10:05" autocomplete="off">
+      <div class="label-row">
+        <label class="label" for="flightRoute">항공정보 <span class="req-mark">*필수</span></label>
+      </div>
+      <div class="flight-grid">
+        <div class="sub-field">
+          <label class="sub-label" for="flightRoute">편명 및 목적지</label>
+          <input class="input" type="text" id="flightRoute" placeholder="예: KE765 삿포로" autocomplete="off">
+        </div>
+        <div class="sub-field">
+          <label class="sub-label" for="flightTime">출발시간</label>
+          <input class="input time-input" type="text" id="flightTime" placeholder="예: 10:05" autocomplete="off">
+        </div>
+      </div>
     </div>
 
     <div class="field-group">
@@ -511,7 +552,8 @@
     phone: 'cart_cust_phone',
     types: 'cart_cust_types',
     otherMemo: 'cart_type_other_memo',
-    flight: 'cart_flight_info',
+    flightRoute: 'cart_flight_route',
+    flightTime: 'cart_flight_time',
     pickup: 'cart_pickup_loc',
     dest: 'cart_dest_loc',
     memo: 'cart_memo_info'
@@ -523,7 +565,8 @@
   const elMin = document.getElementById('reqMin');
   const elName = document.getElementById('custName');
   const elPhone = document.getElementById('custPhone');
-  const elFlight = document.getElementById('flightInfo');
+  const elFlightRoute = document.getElementById('flightRoute');
+  const elFlightTime = document.getElementById('flightTime');
   const elPickup = document.getElementById('pickupLoc');
   const elDest = document.getElementById('destLoc');
   const elMemo = document.getElementById('memoInfo');
@@ -611,6 +654,36 @@
     return n.length === 1 ? '0' + n : n.slice(0, 2);
   }
 
+  function normalizeFlightTime(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    const korMatch = s.match(/^(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분?)?$/);
+    if (korMatch) {
+      const hh = parseInt(korMatch[1], 10);
+      const mm = korMatch[2] ? parseInt(korMatch[2], 10) : 0;
+      if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+        return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+      }
+    }
+    const sepMatch = s.match(/^(\d{1,2})\s*[:.\-\s]\s*(\d{1,2})$/);
+    if (sepMatch) {
+      const hh = parseInt(sepMatch[1], 10);
+      const mm = parseInt(sepMatch[2], 10);
+      if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+        return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+      }
+    }
+    const digits = s.replace(/\D/g, '');
+    if (s === digits && (digits.length === 3 || digits.length === 4)) {
+      const hh = parseInt(digits.length === 3 ? digits.slice(0, 1) : digits.slice(0, 2), 10);
+      const mm = parseInt(digits.slice(-2), 10);
+      if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+        return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+      }
+    }
+    return s;
+  }
+
   function formatPhone(raw) {
     const d = raw.replace(/\D/g, '').slice(0, 11);
     if (d.length <= 3) return d;
@@ -672,7 +745,8 @@
 
     elName.value = localStorage.getItem(KEYS.name) || '';
     elPhone.value = localStorage.getItem(KEYS.phone) || '';
-    elFlight.value = localStorage.getItem(KEYS.flight) || '';
+    elFlightRoute.value = localStorage.getItem(KEYS.flightRoute) || '';
+    elFlightTime.value = localStorage.getItem(KEYS.flightTime) || '';
     const savedPickup = localStorage.getItem(KEYS.pickup);
     elPickup.value = savedPickup !== null ? savedPickup : 'NOD';
     elDest.value = localStorage.getItem(KEYS.dest) || '';
@@ -690,7 +764,8 @@
     Object.values(KEYS).forEach(k => localStorage.removeItem(k));
     elName.value = '';
     elPhone.value = '';
-    elFlight.value = '';
+    elFlightRoute.value = '';
+    elFlightTime.value = '';
     elPickup.value = 'NOD';
     elDest.value = '';
     elMemo.value = '';
@@ -708,6 +783,7 @@
     [elHour, KEYS.hour],
     [elMin, KEYS.min],
     [elName, KEYS.name],
+    [elFlightTime, KEYS.flightTime],
     [elMemo, KEYS.memo],
     [elOtherMemo, KEYS.otherMemo]
   ].forEach(([el, key]) => {
@@ -716,8 +792,18 @@
     });
   });
 
+  function applyNormalizedFlightTime() {
+    const normalized = normalizeFlightTime(elFlightTime.value);
+    if (normalized !== elFlightTime.value) {
+      elFlightTime.value = normalized;
+    }
+    localStorage.setItem(KEYS.flightTime, elFlightTime.value);
+  }
+  elFlightTime.addEventListener('blur', applyNormalizedFlightTime);
+  elFlightTime.addEventListener('change', applyNormalizedFlightTime);
+
   [
-    [elFlight, KEYS.flight],
+    [elFlightRoute, KEYS.flightRoute],
     [elPickup, KEYS.pickup],
     [elDest, KEYS.dest]
   ].forEach(([el, key]) => {
@@ -1020,7 +1106,10 @@
     // Row 3: 항공정보
     const cy3 = rowTops[3] + rowHeights[3] / 2;
     ctx.fillStyle = '#111827';
-    drawFittedText(elFlight.value.trim().toUpperCase(), xLabelEnd + contentW / 2, cy3, contentW - 60, 64, 700);
+    const flightRouteVal = elFlightRoute.value.trim().replace(/\s+/g, ' ').toUpperCase();
+    const flightTimeVal = normalizeFlightTime(elFlightTime.value);
+    const flightText = [flightRouteVal, flightTimeVal].filter(Boolean).join('  ');
+    drawFittedText(flightText, xLabelEnd + contentW / 2, cy3, contentW - 60, 64, 700);
 
     // Row 4: 픽업장소 및 목적지
     const pickup = elPickup.value.trim().toUpperCase();
@@ -1048,16 +1137,32 @@
 
   document.getElementById('generateBtn').addEventListener('click', async () => {
     statusMsg.classList.remove('visible');
+    applyNormalizedFlightTime();
 
-    if (!elName.value.trim() && !elPhone.value.trim() && !elFlight.value.trim()) {
-      statusMsg.textContent = '고객성함이나 연락처, 항공정보 중 필요한 내용을 입력해 주세요.';
+    const routeVal = elFlightRoute.value.trim();
+    const timeVal = elFlightTime.value.trim();
+    if (!routeVal && !timeVal) {
+      statusMsg.textContent = '항공정보(편명 및 목적지, 출발시간)를 입력해 주세요.';
       statusMsg.classList.add('visible');
+      elFlightRoute.focus();
+      return;
+    }
+    if (!routeVal) {
+      statusMsg.textContent = '항공정보의 편명 및 목적지를 입력해 주세요.';
+      statusMsg.classList.add('visible');
+      elFlightRoute.focus();
+      return;
+    }
+    if (!timeVal) {
+      statusMsg.textContent = '항공정보의 출발시간을 입력해 주세요.';
+      statusMsg.classList.add('visible');
+      elFlightTime.focus();
       return;
     }
 
     const sampleText = [
       '교통약자 전동차 서비스 신청 Incheon Airport 인천국제공항공사 요청일시 고객성함 연락처 유형 항공정보 픽업장소 및 목적지 기타 인상착의 장애인 노약자 임산부 영유아동반 월 일 시 분',
-      elName.value, elPhone.value, elFlight.value, elPickup.value, elDest.value, elMemo.value, elOtherMemo.value
+      elName.value, elPhone.value, elFlightRoute.value, elFlightTime.value, elPickup.value, elDest.value, elMemo.value, elOtherMemo.value
     ].join(' ');
     await whenFontsReady(sampleText);
 
