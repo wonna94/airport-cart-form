@@ -607,7 +607,6 @@
   const downloadLink = document.getElementById('downloadLink');
   const canvas = document.getElementById('formCanvas');
 
-  let currentBlobUrl = null;
   let currentBlob = null;
 
   function whenFontsReady(sampleText) {
@@ -1398,18 +1397,17 @@
     const safeName = (elName.value.trim() || '고객').replace(/[\\/:*?"<>|\s]/g, '');
     const fileName = `전동차신청_${m}${d}_${h}${min}_${safeName}.png`;
 
+    const dataUrl = canvas.toDataURL('image/png');
+    previewImg.src = dataUrl;
+    downloadLink.href = dataUrl;
+    downloadLink.download = fileName;
+
+    previewCard.classList.add('visible');
+    previewCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
     canvas.toBlob(blob => {
       if (!blob) return;
       currentBlob = blob;
-      if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
-      currentBlobUrl = URL.createObjectURL(blob);
-
-      previewImg.src = currentBlobUrl;
-      downloadLink.href = currentBlobUrl;
-      downloadLink.download = fileName;
-
-      previewCard.classList.add('visible');
-      previewCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }, 'image/png');
   });
 
