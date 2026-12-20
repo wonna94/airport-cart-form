@@ -641,7 +641,7 @@
     if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
       e.preventDefault();
       try {
-        await navigator.share({ files: [file], title: '교통약자 전동차 신청서' });
+        await navigator.share({ files: [file] });
       } catch (_) {
         try { triggerDownloadFallback(); } catch (_) {}
       }
