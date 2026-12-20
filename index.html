@@ -482,6 +482,7 @@
       <div class="field-group">
         <label class="label" for="custName">고객성함</label>
         <input class="input" type="text" id="custName" placeholder="홍길동" autocomplete="off">
+        <p class="field-error" id="nameError"></p>
       </div>
       <div class="field-group">
         <label class="label" for="custPhone">연락처</label>
@@ -501,6 +502,7 @@
       <div class="other-memo-wrap" id="otherMemoWrap">
         <input class="input" type="text" id="otherTypeMemo" placeholder="기타 사유 입력 (예: 다리부상)" autocomplete="off">
       </div>
+      <p class="field-error" id="typeError"></p>
     </div>
 
     <div class="field-group">
@@ -530,6 +532,7 @@
         <span class="route-arrow">→</span>
         <input class="input" type="text" id="destLoc" placeholder="도착 (예: G247)" autocomplete="off">
       </div>
+      <p class="field-error" id="routeError"></p>
     </div>
 
     <div class="field-group">
@@ -594,7 +597,11 @@
   const typeChips = Array.from(document.querySelectorAll('#typeChips .chip'));
   const statusMsg = document.getElementById('statusMsg');
   const timeError = document.getElementById('timeError');
+  const nameError = document.getElementById('nameError');
+  const typeError = document.getElementById('typeError');
   const flightError = document.getElementById('flightError');
+  const routeError = document.getElementById('routeError');
+  const typeChipsBox = document.getElementById('typeChips');
   const previewCard = document.getElementById('previewCard');
   const previewImg = document.getElementById('previewImg');
   const downloadLink = document.getElementById('downloadLink');
@@ -847,10 +854,14 @@
   function clearFieldErrors() {
     statusMsg.classList.remove('visible');
     timeError.classList.remove('visible');
+    nameError.classList.remove('visible');
+    typeError.classList.remove('visible');
     flightError.classList.remove('visible');
-    [elHour.parentElement, elMin.parentElement, elFlightRoute, elFlightTime].forEach(el => {
+    routeError.classList.remove('visible');
+    [elHour.parentElement, elMin.parentElement, elName, elFlightRoute, elFlightTime, elPickup, elDest].forEach(el => {
       if (el) el.classList.remove('input-invalid');
     });
+    typeChips.forEach(c => c.classList.remove('input-invalid'));
   }
 
   function resetAll() {
@@ -890,6 +901,10 @@
   ].forEach(([el, key]) => {
     el.addEventListener('input', () => {
       localStorage.setItem(key, el.value);
+      if (el === elName && el.value.trim()) {
+        elName.classList.remove('input-invalid');
+        nameError.classList.remove('visible');
+      }
       if (el === elFlightTime && el.value.trim()) {
         elFlightTime.classList.remove('input-invalid');
         if (elFlightRoute.value.trim()) flightError.classList.remove('visible');
@@ -928,6 +943,10 @@
         elFlightRoute.classList.remove('input-invalid');
         if (elFlightTime.value.trim()) flightError.classList.remove('visible');
       }
+      if ((el === elPickup || el === elDest) && el.value.trim()) {
+        el.classList.remove('input-invalid');
+        if (elPickup.value.trim() && elDest.value.trim()) routeError.classList.remove('visible');
+      }
       localStorage.setItem(key, el.value);
     });
     el.addEventListener('compositionend', () => {
@@ -954,6 +973,10 @@
       chip.setAttribute('aria-pressed', next ? 'true' : 'false');
       localStorage.setItem(KEYS.types, JSON.stringify(getSelectedTypes()));
       syncOtherMemoVisibility();
+      if (getSelectedTypes().length > 0) {
+        typeError.classList.remove('visible');
+        typeChips.forEach(c => c.classList.remove('input-invalid'));
+      }
       if (next && chip.dataset.type === '기타') {
         elOtherMemo.focus();
       }
@@ -969,6 +992,8 @@
   document.getElementById('nodBtn').addEventListener('click', () => {
     elPickup.value = 'NOD';
     localStorage.setItem(KEYS.pickup, 'NOD');
+    elPickup.classList.remove('input-invalid');
+    if (elDest.value.trim()) routeError.classList.remove('visible');
   });
   document.getElementById('resetBtn').addEventListener('click', resetAll);
   document.getElementById('nextFormBtn').addEventListener('click', resetAll);
@@ -1284,6 +1309,24 @@
       return;
     }
 
+    if (!elName.value.trim()) {
+      nameError.textContent = '고객성함을 입력해 주세요.';
+      nameError.classList.add('visible');
+      elName.classList.add('input-invalid');
+      elName.focus();
+      elName.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    if (getSelectedTypes().length === 0) {
+      typeError.textContent = '유형을 1개 이상 선택해 주세요.';
+      typeError.classList.add('visible');
+      typeChips.forEach(c => c.classList.add('input-invalid'));
+      typeChips[0].focus();
+      typeChipsBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
     const routeVal = elFlightRoute.value.trim();
     const timeVal = elFlightTime.value.trim();
     if (!routeVal && !timeVal) {
@@ -1309,6 +1352,34 @@
       elFlightTime.classList.add('input-invalid');
       elFlightTime.focus();
       elFlightTime.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    const pickupVal = elPickup.value.trim();
+    const destVal = elDest.value.trim();
+    if (!pickupVal && !destVal) {
+      routeError.textContent = '출발·도착 장소를 입력해 주세요.';
+      routeError.classList.add('visible');
+      elPickup.classList.add('input-invalid');
+      elDest.classList.add('input-invalid');
+      elPickup.focus();
+      elPickup.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (!pickupVal) {
+      routeError.textContent = '픽업장소(출발)를 입력해 주세요.';
+      routeError.classList.add('visible');
+      elPickup.classList.add('input-invalid');
+      elPickup.focus();
+      elPickup.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (!destVal) {
+      routeError.textContent = '목적지(도착)를 입력해 주세요.';
+      routeError.classList.add('visible');
+      elDest.classList.add('input-invalid');
+      elDest.focus();
+      elDest.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
 
