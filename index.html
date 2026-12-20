@@ -1058,17 +1058,36 @@
         lines.push('');
         continue;
       }
+      const tokens = para.split(/(\s+)/);
       let current = '';
-      for (const ch of para) {
-        const test = current + ch;
-        if (ctx.measureText(test).width > maxWidth && current.length > 0) {
-          lines.push(current);
-          current = ch;
+      for (const token of tokens) {
+        if (!token) continue;
+        const trimmedTest = (current + token).trimStart();
+        if (ctx.measureText(trimmedTest).width <= maxWidth) {
+          current = trimmedTest;
+          continue;
+        }
+        if (current.trim().length > 0) {
+          lines.push(current.trimEnd());
+          current = '';
+        }
+        const word = token.trimStart();
+        if (!word) continue;
+        if (ctx.measureText(word).width <= maxWidth) {
+          current = word;
         } else {
-          current = test;
+          for (const ch of word) {
+            const test = current + ch;
+            if (ctx.measureText(test).width > maxWidth && current.length > 0) {
+              lines.push(current);
+              current = ch;
+            } else {
+              current = test;
+            }
+          }
         }
       }
-      if (current) lines.push(current);
+      if (current.trim().length > 0) lines.push(current.trimEnd());
     }
     return lines;
   }
@@ -1204,9 +1223,64 @@
     ctx.lineTo(xPhoneValStart, rowTops[2]);
     ctx.stroke();
 
+    function drawWrappedBoxText(text, cellX, cellY, cellW, cellH, startSize, singleLineMinSize, minSize, weight) {
+      const value = String(text || '').trim();
+      if (!value) return;
+      const maxW = cellW - 36;
+      const maxH = cellH - 24;
+
+      // 1) Try single line down to singleLineMinSize first (keeps normal names large on 1 line)
+      let size = startSize;
+      while (size >= singleLineMinSize) {
+        ctx.font = `${weight} ${size}px Pretendard, system-ui, sans-serif`;
+        if (ctx.measureText(value).width <= maxW) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(cellX + 4, cellY + 4, cellW - 8, cellH - 8);
+          ctx.clip();
+          ctx.fillText(value, cellX + cellW / 2, cellY + cellH / 2);
+          ctx.restore();
+          return;
+        }
+        size -= 2;
+      }
+
+      // 2) Multi-line wrap + shrink until it fits inside cellW x cellH
+      let chosenSize = minSize;
+      let chosenLines = [value];
+      for (let s = Math.min(startSize, singleLineMinSize + 4); s >= minSize; s -= 2) {
+        ctx.font = `${weight} ${s}px Pretendard, system-ui, sans-serif`;
+        const lines = wrapLines(ctx, value, maxW);
+        const lineH = Math.round(s * 1.24);
+        const allFitW = lines.every(l => ctx.measureText(l).width <= maxW);
+        if (allFitW && lines.length * lineH <= maxH) {
+          chosenSize = s;
+          chosenLines = lines;
+          break;
+        }
+        chosenSize = s;
+        chosenLines = lines;
+      }
+
+      ctx.font = `${weight} ${chosenSize}px Pretendard, system-ui, sans-serif`;
+      const lineH = Math.round(chosenSize * 1.24);
+      const blockH = chosenLines.length * lineH;
+      let startLineY = cellY + cellH / 2 - blockH / 2 + lineH / 2;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(cellX + 4, cellY + 4, cellW - 8, cellH - 8);
+      ctx.clip();
+      chosenLines.forEach(line => {
+        ctx.fillText(line, cellX + cellW / 2, startLineY);
+        startLineY += lineH;
+      });
+      ctx.restore();
+    }
+
     const cy1 = rowTops[1] + rowHeights[1] / 2;
     ctx.fillStyle = '#111827';
-    drawFittedText(elName.value.trim(), xLabelEnd + nameColW / 2, cy1, nameColW - 36, 66, 700);
+    drawWrappedBoxText(elName.value, xLabelEnd, rowTops[1], nameColW, rowHeights[1], 66, 44, 18, 700);
 
     ctx.fillStyle = '#374151';
     ctx.font = '600 45px Pretendard, system-ui, sans-serif';
@@ -1271,15 +1345,7 @@
     const memo = elMemo.value.trim();
     if (memo) {
       ctx.fillStyle = '#111827';
-      ctx.font = '600 56px Pretendard, system-ui, sans-serif';
-      const lines = wrapLines(ctx, memo, contentW - 90);
-      const lineH = 72;
-      const blockH = lines.length * lineH;
-      let startLineY = cy5 - blockH / 2 + lineH / 2;
-      lines.forEach(line => {
-        ctx.fillText(line, xLabelEnd + contentW / 2, startLineY);
-        startLineY += lineH;
-      });
+      drawWrappedBoxText(memo, xLabelEnd, rowTops[5], contentW, rowHeights[5], 56, 40, 20, 600);
     }
   }
 
