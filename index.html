@@ -213,6 +213,10 @@
     outline: none;
     padding: 10px 2px;
   }
+  .time-unit.locked {
+    opacity: 0.68;
+    pointer-events: none;
+  }
   .time-unit span {
     font-size: 15px;
     color: var(--quiet);
@@ -453,10 +457,10 @@
         <button type="button" class="mini-action" id="nowBtn">지금 시각</button>
       </div>
       <div class="time-grid">
-        <label class="time-unit"><input type="number" inputmode="numeric" id="reqMonth" min="1" max="12" placeholder="12"><span>월</span></label>
-        <label class="time-unit"><input type="number" inputmode="numeric" id="reqDay" min="1" max="31" placeholder="20"><span>일</span></label>
-        <label class="time-unit"><input type="number" inputmode="numeric" id="reqHour" min="0" max="23" placeholder="07"><span>시</span></label>
-        <label class="time-unit"><input type="number" inputmode="numeric" id="reqMin" min="0" max="59" placeholder="25"><span>분</span></label>
+        <label class="time-unit locked"><input type="number" id="reqMonth" readonly tabindex="-1" aria-label="월 (오늘 날짜 고정)"><span>월</span></label>
+        <label class="time-unit locked"><input type="number" id="reqDay" readonly tabindex="-1" aria-label="일 (오늘 날짜 고정)"><span>일</span></label>
+        <label class="time-unit"><input type="number" inputmode="numeric" id="reqHour" min="0" max="23" placeholder="--"><span>시</span></label>
+        <label class="time-unit"><input type="number" inputmode="numeric" id="reqMin" min="0" max="59" placeholder="--"><span>분</span></label>
       </div>
     </div>
 
@@ -750,6 +754,17 @@
     return d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7);
   }
 
+  function setTodayDate() {
+    const now = new Date();
+    elMonth.value = String(now.getMonth() + 1);
+    elDay.value = String(now.getDate());
+  }
+
+  function saveTimePair() {
+    localStorage.setItem(KEYS.hour, elHour.value);
+    localStorage.setItem(KEYS.min, elMin.value);
+  }
+
   function setNowTime(save) {
     const now = new Date();
     elMonth.value = String(now.getMonth() + 1);
@@ -757,10 +772,7 @@
     elHour.value = pad2(now.getHours());
     elMin.value = pad2(now.getMinutes());
     if (save) {
-      localStorage.setItem(KEYS.month, elMonth.value);
-      localStorage.setItem(KEYS.day, elDay.value);
-      localStorage.setItem(KEYS.hour, elHour.value);
-      localStorage.setItem(KEYS.min, elMin.value);
+      saveTimePair();
     }
   }
 
@@ -784,16 +796,16 @@
   }
 
   function loadSaved() {
-    const savedMonth = localStorage.getItem(KEYS.month);
-    const savedDay = localStorage.getItem(KEYS.day);
+    setTodayDate();
+    localStorage.removeItem(KEYS.month);
+    localStorage.removeItem(KEYS.day);
+
     const savedHour = localStorage.getItem(KEYS.hour);
     const savedMin = localStorage.getItem(KEYS.min);
 
-    if (savedMonth !== null || savedDay !== null || savedHour !== null || savedMin !== null) {
-      elMonth.value = savedMonth || '';
-      elDay.value = savedDay || '';
-      elHour.value = savedHour || '';
-      elMin.value = savedMin || '';
+    if (savedHour !== null && savedMin !== null && savedHour !== '' && savedMin !== '') {
+      elHour.value = savedHour;
+      elMin.value = savedMin;
     } else {
       setNowTime(false);
     }
@@ -832,11 +844,13 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  [elHour, elMin].forEach(el => {
+    el.addEventListener('input', () => {
+      saveTimePair();
+    });
+  });
+
   [
-    [elMonth, KEYS.month],
-    [elDay, KEYS.day],
-    [elHour, KEYS.hour],
-    [elMin, KEYS.min],
     [elName, KEYS.name],
     [elFlightTime, KEYS.flightTime],
     [elMemo, KEYS.memo],
@@ -1198,6 +1212,7 @@
 
   document.getElementById('generateBtn').addEventListener('click', async () => {
     statusMsg.classList.remove('visible');
+    setTodayDate();
     [
       [elFlightRoute, KEYS.flightRoute, true],
       [elPickup, KEYS.pickup, false],
@@ -1208,6 +1223,15 @@
       localStorage.setItem(key, el.value);
     });
     applyNormalizedFlightTime();
+
+    const hourVal = elHour.value.trim();
+    const minVal = elMin.value.trim();
+    if (!hourVal || !minVal) {
+      statusMsg.textContent = '요청일시의 시·분을 모두 입력해 주세요.';
+      statusMsg.classList.add('visible');
+      (!hourVal ? elHour : elMin).focus();
+      return;
+    }
 
     const routeVal = elFlightRoute.value.trim();
     const timeVal = elFlightTime.value.trim();
