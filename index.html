@@ -490,7 +490,7 @@
       </div>
       <div class="field-group">
         <label class="label" for="custPhone">연락처</label>
-        <input class="input" type="tel" inputmode="tel" id="custPhone" placeholder="010-0000-0000" maxlength="13" autocomplete="off">
+        <input class="input" type="tel" inputmode="tel" id="custPhone" placeholder="010-0000-0000" autocomplete="off">
       </div>
     </div>
 
@@ -771,14 +771,17 @@
   }
 
   function formatPhone(raw) {
-    const d = raw.replace(/\D/g, '').slice(0, 11);
-    if (d.length <= 3) return d;
-    if (d.length <= 7) return d.slice(0, 3) + '-' + d.slice(3);
-    if (d.length === 10 && d.startsWith('02')) {
-      return d.slice(0, 2) + '-' + d.slice(2, 6) + '-' + d.slice(6);
+    const val = String(raw || '');
+    if (/^[\d\s-]*$/.test(val)) {
+      const d = val.replace(/\D/g, '');
+      if (d.startsWith('010') && d.length <= 11) {
+        if (d.length <= 3) return d;
+        if (d.length <= 7) return d.slice(0, 3) + '-' + d.slice(3);
+        if (d.length <= 10) return d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6);
+        return d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7);
+      }
     }
-    if (d.length <= 10) return d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6);
-    return d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7);
+    return val;
   }
 
   function setTodayDate() {
@@ -1287,7 +1290,7 @@
     ctx.fillText('연락처', xPhoneLabelStart + phoneLabelW / 2, cy1);
 
     ctx.fillStyle = '#111827';
-    drawFittedText(elPhone.value.trim(), xPhoneValStart + phoneValW / 2, cy1, phoneValW - 36, 58, 700);
+    drawWrappedBoxText(elPhone.value, xPhoneValStart, rowTops[1], phoneValW, rowHeights[1], 58, 36, 18, 700);
 
     // Row 2: 유형
     const typeItems = ['장애인', '노약자', '임산부', '영유아동반', '기타'];
