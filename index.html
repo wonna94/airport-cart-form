@@ -192,15 +192,29 @@
       color: var(--quiet);
     }
   }
+  .memo-layout {
+    display: block;
+  }
+  .memo-layout.has-photo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+    gap: 8px;
+    align-items: stretch;
+  }
+  .memo-layout.has-photo .textarea {
+    min-height: 100%;
+    height: 100%;
+    resize: none;
+  }
   .memo-photo-wrap {
     display: none;
     position: relative;
-    margin-top: 8px;
     border-radius: 12px;
     overflow: hidden;
     border: 1px solid rgba(148,163,184,0.3);
     background: var(--fill);
-    max-width: 180px;
+    aspect-ratio: 1 / 1;
+    width: 100%;
   }
   .memo-photo-wrap.visible {
     display: block;
@@ -208,7 +222,7 @@
   .memo-photo-wrap img {
     display: block;
     width: 100%;
-    max-height: 180px;
+    height: 100%;
     object-fit: cover;
   }
   .memo-photo-remove {
@@ -370,21 +384,23 @@
 
   .chips {
     display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+    flex-wrap: nowrap;
+    gap: 6px;
   }
 
   .chip {
     appearance: none;
+    flex: 1 1 auto;
     border: none;
     background: var(--fill);
     color: var(--text);
     font-family: inherit;
-    font-size: 16px;
+    font-size: 13.5px;
     font-weight: 600;
-    padding: 0 16px;
-    min-height: 46px;
+    padding: 0 8px;
+    min-height: 44px;
     border-radius: 999px;
+    white-space: nowrap;
     cursor: pointer;
     transition: transform 120ms ease-out, background 120ms ease-out, color 120ms ease-out;
   }
@@ -590,7 +606,7 @@
         <button type="button" class="chip" data-type="장애인" aria-pressed="false">장애인</button>
         <button type="button" class="chip" data-type="노약자" aria-pressed="false">노약자</button>
         <button type="button" class="chip" data-type="임산부" aria-pressed="false">임산부</button>
-        <button type="button" class="chip" data-type="영유아동반" aria-pressed="false">영유아동반</button>
+        <button type="button" class="chip" data-type="유아동반" aria-pressed="false">유아동반</button>
         <button type="button" class="chip" data-type="기타" aria-pressed="false">기타</button>
       </div>
       <div class="other-memo-wrap" id="otherMemoWrap">
@@ -640,10 +656,12 @@
         <button type="button" class="photo-add-btn" id="memoPhotoBtn">📷 사진 추가</button>
         <input type="file" id="memoPhotoInput" accept="image/*" hidden>
       </div>
-      <textarea class="textarea" id="memoInfo" placeholder="예: 안경쓴 단발 여성 포함 총 3명."></textarea>
-      <div class="memo-photo-wrap" id="memoPhotoWrap">
-        <img id="memoPhotoThumb" alt="첨부한 인상착의 사진">
-        <button type="button" class="memo-photo-remove" id="memoPhotoRemove" aria-label="사진 삭제">×</button>
+      <div class="memo-layout" id="memoLayout">
+        <textarea class="textarea" id="memoInfo" placeholder="예: 안경쓴 단발 여성 포함 총 3명."></textarea>
+        <div class="memo-photo-wrap" id="memoPhotoWrap">
+          <img id="memoPhotoThumb" alt="첨부한 인상착의 사진">
+          <button type="button" class="memo-photo-remove" id="memoPhotoRemove" aria-label="사진 삭제">×</button>
+        </div>
       </div>
     </div>
 
@@ -704,6 +722,7 @@
   const elMemo = document.getElementById('memoInfo');
   const elMemoPhotoBtn = document.getElementById('memoPhotoBtn');
   const elMemoPhotoInput = document.getElementById('memoPhotoInput');
+  const elMemoLayout = document.getElementById('memoLayout');
   const elMemoPhotoWrap = document.getElementById('memoPhotoWrap');
   const elMemoPhotoThumb = document.getElementById('memoPhotoThumb');
   const elMemoPhotoRemove = document.getElementById('memoPhotoRemove');
@@ -1159,6 +1178,7 @@
     elMemoPhotoInput.value = '';
     elMemoPhotoThumb.removeAttribute('src');
     elMemoPhotoWrap.classList.remove('visible');
+    elMemoLayout.classList.remove('has-photo');
     elPreviewExtraImg.removeAttribute('src');
     elPreviewExtraPhoto.classList.remove('visible');
     elMemoPhotoBtn.textContent = '📷 사진 추가';
@@ -1190,6 +1210,7 @@
         c.toBlob(b => { memoPhotoBlob = b; }, 'image/jpeg', 0.88);
         elMemoPhotoThumb.src = memoPhotoDataUrl;
         elMemoPhotoWrap.classList.add('visible');
+        elMemoLayout.classList.add('has-photo');
         elMemoPhotoBtn.textContent = '📷 사진 변경';
       };
       img.src = ev.target.result;
@@ -1486,7 +1507,7 @@
     drawWrappedBoxText(elPhone.value, xPhoneValStart, rowTops[1], phoneValW, rowHeights[1], 58, 36, 18, 700);
 
     // Row 2: 유형
-    const typeItems = ['장애인', '노약자', '임산부', '영유아동반', '기타'];
+    const typeItems = ['장애인', '노약자', '임산부', '유아동반', '기타'];
     const selected = new Set(getSelectedTypes());
     const otherMemoText = elOtherMemo.value.trim();
     const hasOtherMemo = selected.has('기타') && otherMemoText.length > 0;
@@ -1649,7 +1670,7 @@
     }
 
     const sampleText = [
-      '교통약자 전동차 서비스 신청 Incheon Airport 인천국제공항공사 요청일시 고객성함 연락처 유형 항공정보 픽업장소 및 목적지 기타 인상착의 등 장애인 노약자 임산부 영유아동반 월 일 시 분',
+      '교통약자 전동차 서비스 신청 Incheon Airport 인천국제공항공사 요청일시 고객성함 연락처 유형 항공정보 픽업장소 및 목적지 기타 인상착의 등 장애인 노약자 임산부 유아동반 월 일 시 분',
       elName.value, elPhone.value, elFlightRoute.value, elFlightTime.value, elPickup.value, elDest.value, elMemo.value, elOtherMemo.value
     ].join(' ');
     await whenFontsReady(sampleText);
