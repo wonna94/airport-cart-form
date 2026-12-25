@@ -153,6 +153,16 @@
   .mini-action:active {
     transform: scale(0.95);
   }
+  .quick-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .quick-actions .mini-action {
+    font-size: 12.5px;
+    padding: 5px 9px;
+  }
 
   .input, .textarea {
     appearance: none;
@@ -529,7 +539,12 @@
     <div class="field-group">
       <div class="label-row">
         <span class="label">픽업장소 및 목적지</span>
-        <button type="button" class="mini-action" id="nodBtn">NOD</button>
+        <div class="quick-actions">
+          <button type="button" class="mini-action pickup-preset" data-loc="NOD">NOD</button>
+          <button type="button" class="mini-action pickup-preset" data-loc="AE">AE</button>
+          <button type="button" class="mini-action pickup-preset" data-loc="AW">AW</button>
+          <button type="button" class="mini-action pickup-preset" data-loc="C5M">C5M</button>
+        </div>
       </div>
       <div class="route-row">
         <input class="input" type="text" id="pickupLoc" placeholder="출발 (예: NOD)" autocomplete="off">
@@ -995,11 +1010,14 @@
     elHour.parentElement.classList.remove('input-invalid');
     elMin.parentElement.classList.remove('input-invalid');
   });
-  document.getElementById('nodBtn').addEventListener('click', () => {
-    elPickup.value = 'NOD';
-    localStorage.setItem(KEYS.pickup, 'NOD');
-    elPickup.classList.remove('input-invalid');
-    if (elDest.value.trim()) routeError.classList.remove('visible');
+  document.querySelectorAll('.pickup-preset').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const loc = btn.dataset.loc;
+      elPickup.value = loc;
+      localStorage.setItem(KEYS.pickup, loc);
+      elPickup.classList.remove('input-invalid');
+      if (elDest.value.trim()) routeError.classList.remove('visible');
+    });
   });
   document.getElementById('resetBtn').addEventListener('click', resetAll);
   document.getElementById('nextFormBtn').addEventListener('click', resetAll);
