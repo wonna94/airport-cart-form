@@ -636,7 +636,7 @@
 
     <div class="field-group">
       <div class="label-row">
-        <label class="label" for="memoInfo">기타 (인상착의)</label>
+        <label class="label" for="memoInfo">기타 (인상착의 등)</label>
         <button type="button" class="photo-add-btn" id="memoPhotoBtn">📷 사진 추가</button>
         <input type="file" id="memoPhotoInput" accept="image/*" hidden>
       </div>
@@ -1380,7 +1380,7 @@
 
     const cy5 = rowTops[5] + rowHeights[5] / 2;
     ctx.fillText('기  타', padX + colLabelW / 2, cy5 - 30);
-    ctx.fillText('(인상착의)', padX + colLabelW / 2, cy5 + 30);
+    ctx.fillText('(인상착의 등)', padX + colLabelW / 2, cy5 + 30);
 
     // Row 0: 요청일시
     const mStr = elMonth.value ? pad2(elMonth.value) : '   ';
@@ -1649,7 +1649,7 @@
     }
 
     const sampleText = [
-      '교통약자 전동차 서비스 신청 Incheon Airport 인천국제공항공사 요청일시 고객성함 연락처 유형 항공정보 픽업장소 및 목적지 기타 인상착의 장애인 노약자 임산부 영유아동반 월 일 시 분',
+      '교통약자 전동차 서비스 신청 Incheon Airport 인천국제공항공사 요청일시 고객성함 연락처 유형 항공정보 픽업장소 및 목적지 기타 인상착의 등 장애인 노약자 임산부 영유아동반 월 일 시 분',
       elName.value, elPhone.value, elFlightRoute.value, elFlightTime.value, elPickup.value, elDest.value, elMemo.value, elOtherMemo.value
     ].join(' ');
     await whenFontsReady(sampleText);
