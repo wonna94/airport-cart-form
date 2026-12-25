@@ -162,6 +162,11 @@
   .quick-actions .mini-action {
     font-size: 12.5px;
     padding: 5px 9px;
+    transition: background-color 140ms ease, color 140ms ease, transform 120ms ease-out;
+  }
+  .pickup-preset.active {
+    background: var(--key);
+    color: var(--on-key);
   }
 
   .input, .textarea {
@@ -870,6 +875,14 @@
       if (Array.isArray(types)) setSelectedTypes(types);
     } catch (_) {}
     syncOtherMemoVisibility();
+    updatePickupPresetUI();
+  }
+
+  function updatePickupPresetUI() {
+    const val = (elPickup.value || '').trim().toUpperCase();
+    document.querySelectorAll('.pickup-preset').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.loc === val);
+    });
   }
 
   function clearFieldErrors() {
@@ -897,6 +910,7 @@
     elOtherMemo.value = '';
     setSelectedTypes([]);
     setNowTime(false);
+    updatePickupPresetUI();
     clearFieldErrors();
     previewCard.classList.remove('visible');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1017,8 +1031,10 @@
       localStorage.setItem(KEYS.pickup, loc);
       elPickup.classList.remove('input-invalid');
       if (elDest.value.trim()) routeError.classList.remove('visible');
+      updatePickupPresetUI();
     });
   });
+  elPickup.addEventListener('input', updatePickupPresetUI);
   document.getElementById('resetBtn').addEventListener('click', resetAll);
   document.getElementById('nextFormBtn').addEventListener('click', resetAll);
 
