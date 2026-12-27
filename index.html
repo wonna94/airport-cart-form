@@ -358,6 +358,79 @@
     gap: 8px;
   }
 
+
+  .flight-lookup-row {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .flight-lookup-row .input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .flight-lookup-btn {
+    appearance: none;
+    flex: 0 0 auto;
+    border: 1px solid #c7d9ff;
+    background: #eef4ff;
+    color: #1f5fd6;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 700;
+    padding: 0 14px;
+    border-radius: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .flight-lookup-btn:active { opacity: 0.72; }
+  .flight-lookup-btn:disabled { opacity: 0.55; cursor: default; }
+
+  .flight-result-box {
+    display: none;
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #f5f8ff;
+    border: 1px solid #dce6fb;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--text);
+  }
+  .flight-result-box.visible { display: block; }
+  .flight-result-box.is-error {
+    background: #fff5f5;
+    border-color: #f8d2d2;
+    color: #c62828;
+  }
+  .flight-res-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-weight: 700;
+    color: #143d8f;
+  }
+  .flight-res-meta {
+    margin-top: 4px;
+    color: #3a4559;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+  .flight-res-tag {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #e2ecff;
+    color: #1f5fd6;
+    font-weight: 700;
+    font-size: 11.5px;
+  }
+  .flight-res-tag.warn {
+    background: #fff0dc;
+    color: #b85c00;
+  }
+
   .sub-field {
     display: flex;
     flex-direction: column;
@@ -619,16 +692,12 @@
       <div class="label-row">
         <label class="label" for="flightRoute">항공정보 <span class="req-mark">*필수</span></label>
       </div>
-      <div class="flight-grid">
-        <div class="sub-field">
-          <label class="sub-label" for="flightRoute">편명 및 목적지</label>
-          <input class="input" type="text" id="flightRoute" placeholder="예: KE765 삿포로" autocomplete="off">
-        </div>
-        <div class="sub-field">
-          <label class="sub-label" for="flightTime">출발시간</label>
-          <input class="input time-input" type="text" inputmode="numeric" id="flightTime" placeholder="예: 1005" autocomplete="off">
-        </div>
+      <div class="flight-lookup-row">
+        <input class="input" type="text" id="flightRoute" placeholder="편명 입력 (예: KE853)" autocomplete="off">
+        <button type="button" class="flight-lookup-btn" id="flightLookupBtn">🔍 항공편 조회</button>
       </div>
+      <input type="hidden" id="flightTime">
+      <div class="flight-result-box" id="flightResultBox" aria-live="polite"></div>
       <p class="field-error" id="flightError"></p>
     </div>
 
@@ -1091,6 +1160,144 @@
   elFlightTime.addEventListener('blur', applyNormalizedFlightTime);
   elFlightTime.addEventListener('change', applyNormalizedFlightTime);
 
+  const FLIGHT_API_BASE = 'https://icn-flight-api.vercel.app';
+  const flightLookupBtn = document.getElementById('flightLookupBtn');
+  const flightResultBox = document.getElementById('flightResultBox');
+  let lastDelayedFlight = null;
+
+  function floorTimeTo5Min(t) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '').trim());
+    if (!m) return t;
+    const hh = String(parseInt(m[1], 10)).padStart(2, '0');
+    const mm = Math.floor(parseInt(m[2], 10) / 5) * 5;
+    return `${hh}:${String(mm).padStart(2, '0')}`;
+  }
+
+  function escapeHtmlFlight(s) {
+    return String(s || '').replace(/[&<>"']/g, ch => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  function showFlightError(msg) {
+    flightResultBox.className = 'flight-result-box visible is-error';
+    flightResultBox.textContent = msg;
+  }
+
+  function toMinutesHHMM(raw) {
+    const d = String(raw || '').replace(/\D/g, '').slice(0, 4);
+    if (d.length !== 4) return null;
+    const h = parseInt(d.slice(0, 2), 10);
+    const m = parseInt(d.slice(2, 4), 10);
+    if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+    return h * 60 + m;
+  }
+
+  function applyFlightInfo(f) {
+    const shortCity = String(f.airport || '').split('/')[0].trim();
+    const schedRaw4 = String(f.scheduleRaw || '').replace(/\D/g, '').slice(0, 4);
+    const estRaw4 = String(f.estimatedRaw || '').replace(/\D/g, '').slice(0, 4);
+    const schedMin = toMinutesHHMM(schedRaw4);
+    const estMin = toMinutesHHMM(estRaw4);
+    let diffMin = null;
+    if (schedMin !== null && estMin !== null) {
+      diffMin = estMin - schedMin;
+      if (diffMin < -720) diffMin += 1440;
+      if (diffMin > 720) diffMin -= 1440;
+    }
+
+    const isLater = diffMin !== null ? diffMin > 0 : false;
+    const isDelayed = /지연|결항|회항/.test(f.remark || '') || isLater;
+    const timeLabel = isLater || /지연/.test(f.remark || '') ? '지연' : '변경';
+
+    const schedTimeFmt = schedRaw4.length === 4 ? `${schedRaw4.slice(0, 2)}:${schedRaw4.slice(2)}` : (f.scheduleTime || '');
+    const estTimeFmt = estRaw4.length === 4 ? `${estRaw4.slice(0, 2)}:${estRaw4.slice(2)}` : (f.estimatedTime || '');
+    const timeVal = estTimeFmt || schedTimeFmt || '';
+
+    const routeVal = [f.flightId, shortCity, timeVal].filter(Boolean).join(' ');
+
+    elFlightRoute.value = routeVal;
+    elFlightRoute.classList.remove('input-invalid');
+    localStorage.setItem(KEYS.flightRoute, routeVal);
+
+    if (timeVal) {
+      elFlightTime.value = timeVal;
+      elFlightTime.classList.remove('input-invalid');
+      localStorage.setItem(KEYS.flightTime, timeVal);
+    }
+    flightError.classList.remove('visible');
+
+    if (f.gate) {
+      const gateVal = `G${f.gate}`;
+      elDest.value = gateVal;
+      elDest.classList.remove('input-invalid');
+      localStorage.setItem(KEYS.dest, gateVal);
+    }
+
+    lastDelayedFlight = (timeVal && (isLater || /지연/.test(f.remark || '')))
+      ? { timeVal, flightId: f.flightId || '' }
+      : null;
+
+    const timeDesc = (f.estimatedTime && f.estimatedTime !== f.scheduleTime)
+      ? `예정 ${escapeHtmlFlight(f.scheduleTime)} → <b>${timeLabel} ${escapeHtmlFlight(f.estimatedTime)}</b>`
+      : `예정 ${escapeHtmlFlight(f.scheduleTime || '-')}`;
+    const extraParts = [];
+    if (f.terminal) extraParts.push(escapeHtmlFlight(f.terminal));
+    if (f.gate) extraParts.push(`탑승구 <b>${escapeHtmlFlight(f.gate)}</b>`);
+    if (f.carousel) extraParts.push(`수하물 ${escapeHtmlFlight(f.carousel)}`);
+    if (f.exit) extraParts.push(`출구 ${escapeHtmlFlight(f.exit)}`);
+
+    flightResultBox.className = 'flight-result-box visible';
+    flightResultBox.innerHTML =
+      `<div class="flight-res-head">` +
+        `<span>${escapeHtmlFlight(f.airline)} ${escapeHtmlFlight(f.flightId)} · ${escapeHtmlFlight(f.airport)}${f.airportCode ? ' (' + escapeHtmlFlight(f.airportCode) + ')' : ''}</span>` +
+        `<span class="flight-res-tag${isDelayed ? ' warn' : ''}">${escapeHtmlFlight(f.remark || f.direction)}</span>` +
+      `</div>` +
+      `<div class="flight-res-meta">` +
+        `<span>${extraParts.join(' · ')}</span>` +
+        `<span>${timeDesc}</span>` +
+      `</div>`;
+  }
+
+  async function lookupFlight() {
+    elFlightRoute.blur();
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
+    const q = elFlightRoute.value.trim();
+    if (!q) {
+      showFlightError('먼저 항공편명을 입력해 주세요. (예: KE853)');
+      elFlightRoute.focus();
+      return;
+    }
+    flightLookupBtn.disabled = true;
+    flightLookupBtn.textContent = '조회 중…';
+    flightResultBox.className = 'flight-result-box visible';
+    flightResultBox.textContent = '인천공항 운항정보를 불러오는 중이에요…';
+    try {
+      const resp = await fetch(`${FLIGHT_API_BASE}/api/flight?q=${encodeURIComponent(q)}`);
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok || !Array.isArray(data.flights) || !data.flights.length) {
+        showFlightError(data.message || '항공편 정보를 찾지 못했어요.');
+        return;
+      }
+      applyFlightInfo(data.flights[0]);
+    } catch (err) {
+      showFlightError('운항정보 서버에 연결하지 못했어요.');
+    } finally {
+      flightLookupBtn.disabled = false;
+      flightLookupBtn.textContent = '🔍 항공편 조회';
+    }
+  }
+  if (flightLookupBtn) flightLookupBtn.addEventListener('click', lookupFlight);
+  elFlightRoute.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      elFlightRoute.blur();
+      lookupFlight();
+    }
+  });
+
   [
     [elFlightRoute, KEYS.flightRoute, true],
     [elPickup, KEYS.pickup, false],
@@ -1513,8 +1720,14 @@
     // Row 3: 항공정보
     const cy3 = rowTops[3] + rowHeights[3] / 2;
     ctx.fillStyle = '#111827';
-    const flightRouteVal = elFlightRoute.value.trim().replace(/\s+/g, ' ').toUpperCase();
-    const flightTimeVal = normalizeFlightTime(elFlightTime.value);
+    let flightRouteVal = elFlightRoute.value.trim().replace(/\s+/g, ' ').toUpperCase();
+    let flightTimeVal = normalizeFlightTime(elFlightTime.value);
+    if (flightTimeVal) {
+      flightRouteVal = flightRouteVal.replace(/\s+\d{1,2}:\d{2}$/, '').trim();
+    }
+    if (lastDelayedFlight && flightTimeVal === lastDelayedFlight.timeVal) {
+      flightTimeVal = floorTimeTo5Min(flightTimeVal);
+    }
     const flightText = [flightRouteVal, flightTimeVal].filter(Boolean).join('  ');
     drawFittedText(flightText, xLabelEnd + contentW / 2, cy3, contentW - 60, 64, 700);
 
