@@ -1179,6 +1179,13 @@
     }[ch]));
   }
 
+  function flightDisplayTag(f) {
+    const raw = String((f && (f.remark || f.direction)) || '').trim();
+    if (raw === '출발') return '출발편';
+    if (raw === '도착') return '도착편';
+    return raw;
+  }
+
   function showFlightError(msg) {
     flightResultBox.className = 'flight-result-box visible is-error';
     flightResultBox.textContent = msg;
@@ -1251,7 +1258,7 @@
     flightResultBox.innerHTML =
       `<div class="flight-res-head">` +
         `<span>${escapeHtmlFlight(f.airline)} ${escapeHtmlFlight(f.flightId)} · ${escapeHtmlFlight(f.airport)}${f.airportCode ? ' (' + escapeHtmlFlight(f.airportCode) + ')' : ''}</span>` +
-        `<span class="flight-res-tag${isDelayed ? ' warn' : ''}">${escapeHtmlFlight(f.remark || f.direction)}</span>` +
+        `<span class="flight-res-tag${isDelayed ? ' warn' : ''}">${escapeHtmlFlight(flightDisplayTag(f))}</span>` +
       `</div>` +
       `<div class="flight-res-meta">` +
         `<span>${extraParts.join(' · ')}</span>` +
